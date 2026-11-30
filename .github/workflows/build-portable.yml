@@ -1,0 +1,59 @@
+name: Build Dwarium Portable (Windows x64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      electron_version:
+        description: "Electron version (must be compatible with app.asar)"
+        required: true
+        type: string
+
+jobs:
+  portable:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository with Git LFS
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify app.asar was downloaded from LFS
+        shell: pwsh
+        run: |
+          $asar = "resources/app.asar"
+          if (!(Test-Path $asar)) { throw "resources/app.asar is missing" }
+          $file = Get-Item $asar
+          if ($file.Length -lt 1000000) { throw "app.asar looks like an LFS pointer or is too small ($($file.Length) bytes)" }
+          Write-Host "app.asar size: $($file.Length) bytes"
+
+      - name: Install requested Electron runtime
+        run: npm install --no-save electron@${{ inputs.electron_version }}
+
+      - name: Assemble Portable folder
+        shell: pwsh
+        run: |
+          $runtime = "node_modules/electron/dist"
+          $out = "Dwarium-Portable"
+          if (!(Test-Path "$runtime/electron.exe")) { throw "Electron runtime not found" }
+          New-Item -ItemType Directory -Force -Path "$out/resources" | Out-Null
+          Copy-Item "$runtime/*" "$out/" -Recurse -Force
+          Rename-Item "$out/electron.exe" "Dwarium.exe" -Force
+          Copy-Item "resources/app.asar" "$out/resources/app.asar" -Force
+          if (!(Test-Path "$out/Dwarium.exe") -or !(Test-Path "$out/resources/app.asar")) { throw "Portable assembly failed" }
+
+      - name: Zip Portable package
+        shell: pwsh
+        run: Compress-Archive -Path "Dwarium-Portable" -DestinationPath "Dwarium-Portable-Windows-x64.zip" -Force
+
+      - name: Upload Portable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dwarium-Portable-Windows-x64
+          path: Dwarium-Portable-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
