@@ -48,6 +48,8 @@ jobs:
           Copy-Item "$runtime/*" "$out/" -Recurse -Force
           Rename-Item "$out/electron.exe" "Dwarium.exe" -Force
           Copy-Item "resources/app.asar" "$out/resources/app.asar" -Force
+          if (Test-Path "LICENSE") { Copy-Item "LICENSE" "$out/" -Force }
+          if (Test-Path "LICENSES.chromium.html") { Copy-Item "LICENSES.chromium.html" "$out/" -Force }
           if (!(Test-Path "$out/Dwarium.exe") -or !(Test-Path "$out/resources/app.asar")) { throw "Portable assembly failed" }
 
       - name: Zip Portable package
