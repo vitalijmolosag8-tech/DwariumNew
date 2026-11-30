@@ -2,11 +2,6 @@ name: Build Dwarium Portable (Windows x64)
 
 on:
   workflow_dispatch:
-    inputs:
-      electron_version:
-        description: "Electron version (must be compatible with app.asar)"
-        required: true
-        type: string
 
 jobs:
   portable:
@@ -22,6 +17,15 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Read Electron version from repository version file
+        id: electron-version
+        shell: pwsh
+        run: |
+          $version = (Get-Content "version" -Raw).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid Electron version in version file: $version" }
+          "electron_version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Using Electron version $version"
+
       - name: Verify app.asar was downloaded from LFS
         shell: pwsh
         run: |
@@ -31,8 +35,8 @@ jobs:
           if ($file.Length -lt 1000000) { throw "app.asar looks like an LFS pointer or is too small ($($file.Length) bytes)" }
           Write-Host "app.asar size: $($file.Length) bytes"
 
-      - name: Install requested Electron runtime
-        run: npm install --no-save electron@${{ inputs.electron_version }}
+      - name: Install matching Electron runtime
+        run: npm install --no-save electron@${{ steps.electron-version.outputs.electron_version }}
 
       - name: Assemble Portable folder
         shell: pwsh
